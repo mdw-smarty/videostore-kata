@@ -2,45 +2,48 @@ package videostore
 
 import "testing"
 
-func TestSingleNewReleaseStatement(t *testing.T) {
-	customer := &Customer{"Fred", nil}
-	customer.Add(&Rental{&Movie{"The Cell", NewRelease}, 3})
-
-	want := "Rental Record for Fred\n\tThe Cell\t9\nYou owed 9\nYou earned 2 frequent renter points\n"
-	if got := customer.Statement(); got != want {
-		t.Errorf("Got: %s\nWant: %s", got, want)
+func TestRentalChargesAndPoints(t *testing.T) {
+	cases := []struct {
+		name   string
+		code   PriceCode
+		days   int
+		charge float64
+		points int
+	}{
+		{name: "regular, within grace period", code: RegularMovie, days: 1, charge: 2.0, points: 1},
+		{name: "regular, at grace boundary", code: RegularMovie, days: 2, charge: 2.0, points: 1},
+		{name: "regular, beyond grace period", code: RegularMovie, days: 3, charge: 3.5, points: 1},
+		{name: "childrens, within grace period", code: ChildrensMovie, days: 3, charge: 1.5, points: 1},
+		{name: "childrens, beyond grace period", code: ChildrensMovie, days: 4, charge: 3.0, points: 1},
+		{name: "new release, single day", code: NewRelease, days: 1, charge: 3.0, points: 1},
+		{name: "new release, multiple days", code: NewRelease, days: 3, charge: 9.0, points: 2},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			rental := &Rental{Movie: &Movie{Title: "Any", PriceCode: test.code}, DaysRented: test.days}
+			if charge := rental.Charge(); charge != test.charge {
+				t.Errorf("charge: got %v, want %v", charge, test.charge)
+			}
+			if points := rental.Points(); points != test.points {
+				t.Errorf("points: got %v, want %v", points, test.points)
+			}
+		})
 	}
 }
 
-func TestDualReleaseStatement(t *testing.T) {
-	customer := &Customer{"Fred", nil}
-	customer.Add(&Rental{&Movie{"The Cell", NewRelease}, 3})
-	customer.Add(&Rental{&Movie{"The Tigger Movie", NewRelease}, 3})
+func TestCustomerStatement(t *testing.T) {
+	customer := &Customer{name: "Fred"}
+	customer.Add(&Rental{Movie: &Movie{Title: "The Cell", PriceCode: NewRelease}, DaysRented: 3})
+	customer.Add(&Rental{Movie: &Movie{Title: "The Tigger Movie", PriceCode: ChildrensMovie}, DaysRented: 4})
 
-	want := "Rental Record for Fred\n\tThe Cell\t9\n\tThe Tigger Movie\t9\nYou owed 18\nYou earned 4 frequent renter points\n"
+	want := "" +
+		"Rental Record for Fred\n" +
+		"\tThe Cell\t9\n" +
+		"\tThe Tigger Movie\t3\n" +
+		"You owed 12\n" +
+		"You earned 3 frequent renter points\n"
+
 	if got := customer.Statement(); got != want {
-		t.Errorf("Got: %s\nWant: %s", got, want)
-	}
-}
-
-func TestSingleChildrensStatement(t *testing.T) {
-	customer := &Customer{"Fred", nil}
-	customer.Add(&Rental{&Movie{"The Tigger Movie", ChildrensMovie}, 3})
-
-	want := "Rental Record for Fred\n\tThe Tigger Movie\t1.5\nYou owed 1.5\nYou earned 1 frequent renter points\n"
-	if got := customer.Statement(); got != want {
-		t.Errorf("Got: %s\nWant: %s", got, want)
-	}
-}
-
-func TestMultipleRegularStatement(t *testing.T) {
-	customer := &Customer{"Fred", nil}
-	customer.Add(&Rental{&Movie{"Plan 9 from Outer Space", RegularMovie}, 1})
-	customer.Add(&Rental{&Movie{"8 1/2", RegularMovie}, 2})
-	customer.Add(&Rental{&Movie{"Eraserhead", RegularMovie}, 3})
-
-	want := "Rental Record for Fred\n\tPlan 9 from Outer Space\t2\n\t8 1/2\t2\n\tEraserhead\t3.5\nYou owed 7.5\nYou earned 3 frequent renter points\n"
-	if got := customer.Statement(); got != want {
-		t.Errorf("Got: %s\nWant: %s", got, want)
+		t.Errorf("\n got: %q\nwant: %q", got, want)
 	}
 }

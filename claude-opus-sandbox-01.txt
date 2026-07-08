@@ -1,0 +1,488 @@
+╭─── Claude Code v2.1.193 ─────────────────────────────────────────────────────╮
+│                                     │ Tips for getting started               │
+│    Welcome back Michael Whatcott!   │ Run /init to create a CLAUDE.md file … │
+│                                     │ ────────────────────────────────────── │
+│               ▐▛███▜▌               │ What's new                             │
+│              ▝▜█████▛▘              │ Added an auto mode rule that blocks t… │
+│                ▘▘ ▝▝                │ Fixed `--json-schema` silently produc… │
+│                                     │ Fixed a message sent while Claude was… │
+│   Opus 4.8 · Claude Team · Smarty   │ /release-notes for more                │
+│             /workspace              │                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ▎ Message from Smarty:
+ ▎ This Claude Code session is secured by managed policy. Run /permissions to see active rules.
+   +1 more · /status
+
+❯ /model                                                                        
+  ⎿  Set model to Opus 4.8 (1M context) and saved as your default for new
+     sessions
+
+❯ @prompt.md                                                                    
+  ⎿  Read prompt.md (10 lines)
+
+● I'll start by exploring the codebase, then establish baseline measurements
+  with all three tools as requested.
+
+  Read 3 files, listed 1 directory (ctrl+o to expand)
+
+● This is the classic Fowler "Video Store" refactoring kata. Let me establish
+  baseline measurements with all three tools as the prompt requires. I'll start
+  with the CRAP score tool.
+
+● Skill(crap4go)
+  ⎿  Successfully loaded skill
+
+● I'll run all three baseline measurements now.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● GOMODCACHE is partly root-owned. Let me point GOPATH at a writable location.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Baseline CRAP is established. Let me persist the Go env so I don't need to
+  re-export each time, then run the other two tools.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The OS env vars take precedence, so I'll prefix commands with the exports. Now
+  let me run the other two tools.
+
+● Skill(dry4go)
+  ⎿  Successfully loaded skill · 8 tools allowed
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Baseline DRY: 6 shape-twins, all among the four brittle tests. Now the
+  mutation-testing baseline.
+
+● Skill(mutate4go)
+  ⎿  Successfully loaded skill
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All three baselines are established. Here's the picture:
+
+  Baseline measurements
+
+  ┌───────────┬──────────────────────────────────────────────────────────────┐
+  │   Tool    │                            Result                            │
+  ├───────────┼──────────────────────────────────────────────────────────────┤
+  │ crap4go   │ Customer.Statement CRAP 9.0 (CC 9, 95.5% cov) — over the ≤5  │
+  │           │ target                                                       │
+  ├───────────┼──────────────────────────────────────────────────────────────┤
+  │ mutate4go │ 24 sites: 18 killed, 4 survived, 2 uncovered                 │
+  ├───────────┼──────────────────────────────────────────────────────────────┤
+  │ dry4go    │ 6 shape-twins, all among the four brittle string-asserting   │
+  │           │ tests                                                        │
+  └───────────┴──────────────────────────────────────────────────────────────┘
+
+  The survivors/uncovered cluster around the new-release bonus-point boundary
+  and the childrens late-fee path, and the >-vs->= threshold mutants are
+  equivalent mutants in the current threshold-style code (crossing the boundary
+  adds exactly zero).
+
+  My plan: refactor to a polymorphic price design that (a) decouples business
+  rules from the Statement UI, (b) uses a clamped late-fee formula so there are
+  no equivalent-mutant thresholds, and (c) replaces the brittle string tests
+  with a table-driven behavioral test plus one rendering test. Let me write it.
+
+● Write(store.go)
+  ⎿  Error writing file
+
+  Read 1 file (ctrl+o to expand)
+● The file now has a mutate4go manifest footer. I'll overwrite with my
+  refactored version.
+
+● Write(store.go)
+  ⎿  Added 78 lines, removed 34 lines
+      2  
+      3  import (
+      4    "fmt"
+      5 -  "strconv"                                                     
+      5 +  "strings"                                                     
+      6  )
+      7  
+      8  type PriceCode int
+     ...
+      23    DaysRented int
+      24  }
+      25  
+      26 +func (this *Rental) Charge() float64 {                         
+      27 +  return priceFor(this.Movie.PriceCode).charge(this.DaysRented)
+      28 +}                                                              
+      29 +                                                               
+      30 +func (this *Rental) Points() int {                             
+      31 +  return priceFor(this.Movie.PriceCode).points(this.DaysRented)
+      32 +}                                                              
+      33 +                                                               
+      34  type Customer struct {
+      35    name    string
+      36    rentals []*Rental
+     ...
+       40    this.rentals = append(this.rentals, rental)
+       41  }
+       42  
+       43 +func (this *Customer) TotalCharge() float64 {                 
+       44 +  return sum(this.rentals, (*Rental).Charge)                  
+       45 +}                                                             
+       46 +                                                              
+       47 +func (this *Customer) TotalPoints() int {                     
+       48 +  return sum(this.rentals, (*Rental).Points)                  
+       49 +}                                                             
+       50 +                                                              
+       51  func (this *Customer) Statement() string {
+       36 -  total := 0.0                                                
+       37 -  points := 0                                                 
+       38 -  result := "Rental Record for " + this.name + "\n"           
+       52 +  var report strings.Builder                                  
+       53 +  fmt.Fprintf(&report, "Rental Record for %s\n", this.name)   
+       54 +  for _, rental := range this.rentals {                       
+       55 +    fmt.Fprintf(&report, "\t%s\t%v\n", rental.Movie.Title, ren
+          +tal.Charge())                                                 
+       56 +  }                                                           
+       57 +  fmt.Fprintf(&report, "You owed %v\n", this.TotalCharge())   
+       58 +  fmt.Fprintf(&report, "You earned %d frequent renter points\n
+          +", this.TotalPoints())                                        
+       59 +  return report.String()                                      
+       60 +}                                                             
+       61  
+       40 -  for i := 0; i < len(this.rentals); i++ {                    
+       41 -    amt := 0.0                                                
+       42 -    r := this.rentals[i]                                      
+       62 +// price captures the business rules for a single category of 
+          +movie rental.                                                 
+       63 +type price interface {                                        
+       64 +  charge(days int) float64                                    
+       65 +  points(days int) int                                        
+       66 +}                                                             
+       67  
+       44 -    // determine the amount for each line                     
+       45 -    switch r.Movie.PriceCode {                                
+       46 -    case RegularMovie:                                        
+       47 -      amt += 2                                                
+       48 -      if r.DaysRented > 2 {                                   
+       49 -        amt += (float64)(r.DaysRented-2) * 1.5                
+       50 -      }                                                       
+       51 -    case NewRelease:                                          
+       52 -      amt += (float64)(r.DaysRented * 3)                      
+       53 -    case ChildrensMovie:                                      
+       54 -      amt += 1.5                                              
+       55 -      if r.DaysRented > 3 {                                   
+       56 -        amt += (float64)(r.DaysRented-3) * 1.5                
+       57 -      }                                                       
+       58 -    }                                                         
+       68 +func priceFor(code PriceCode) price {                         
+       69 +  switch code {                                               
+       70 +  case NewRelease:                                            
+       71 +    return newReleasePrice{}                                  
+       72 +  case ChildrensMovie:                                        
+       73 +    return childrensPrice{}                                   
+       74 +  default:                                                    
+       75 +    return regularPrice{}                                     
+       76 +  }                                                           
+       77 +}                                                             
+       78  
+       60 -    points++                                                  
+       79 +type regularPrice struct{}                                    
+       80  
+       62 -    if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {  
+       63 -      points++                                                
+       64 -    }                                                         
+       81 +func (this regularPrice) charge(days int) float64 {           
+       82 +  return 2 + lateFee(days, 2)                                 
+       83 +}                                                             
+       84  
+       66 -    result += "\t" + r.Movie.Title + "\t" + fmt.Sprint(amt) + 
+          -"\n"                                                          
+       67 -    total += amt                                              
+       85 +func (this regularPrice) points(days int) int {               
+       86 +  return 1                                                    
+       87 +}                                                             
+       88 +                                                              
+       89 +type childrensPrice struct{}                                  
+       90 +                                                              
+       91 +func (this childrensPrice) charge(days int) float64 {         
+       92 +  return 1.5 + lateFee(days, 3)                               
+       93 +}                                                             
+       94 +                                                              
+       95 +func (this childrensPrice) points(days int) int {             
+       96 +  return 1                                                    
+       97 +}                                                             
+       98 +                                                              
+       99 +type newReleasePrice struct{}                                 
+      100 +                                                              
+      101 +func (this newReleasePrice) charge(days int) float64 {        
+      102 +  return float64(days * 3)                                    
+      103 +}                                                             
+      104 +                                                              
+      105 +func (this newReleasePrice) points(days int) int {            
+      106 +  if days > 1 {                                               
+      107 +    return 2                                                  
+      108    }
+      109 +  return 1                                                    
+      110 +}                                                             
+      111  
+       70 -  result += "You owed " + fmt.Sprint(total) + "\n"            
+       71 -  result += "You earned " + strconv.Itoa(points) + " frequent 
+          -renter points\n"                                              
+      112 +// lateFee charges $1.50 for each day rented beyond the allowe
+          +d grace period.                                               
+      113 +func lateFee(days, allowed int) float64 {                     
+      114 +  return float64(max(0, days-allowed)) * 1.5                  
+      115 +}                                                             
+      116  
+      117 +func sum[T any, N int | float64](items []T, project func(T) N)
+          + (result N) {                                                 
+      118 +  for _, item := range items {                                
+      119 +    result += project(item)                                   
+      120 +  }                                                           
+      121    return result
+      122  }
+       75 -                                                              
+       76 -// mutate4go-manifest-begin                                   
+       77 -// {"version":1,"tested_at":"2026-07-08T22:47:12Z","module_has
+          -h":"7ac37fc2cfb8ded2042e203e659e60e098fb82f558997433c933ea8f5f
+          -28e204","functions":[{"id":"func/Customer.Add","name":"Custome
+          -r.Add","line":31,"end_line":33,"hash":"9a8271fd13a00613ec59a60
+          -fb5d09b5d14382c52c534982ddb653113aa9ec73d"},{"id":"func/Custom
+          -er.Statement","name":"Customer.Statement","line":35,"end_line"
+          -:74,"hash":"cfe7eb2a46a266fb60a448c4fdfa3059876d869595f85e9281
+          -96c8090937f94f"}]}                                            
+       78 -// mutate4go-manifest-end                                     
+
+● Now the tests — replacing the four brittle string-asserting tests with a
+  table-driven behavioral test plus one focused rendering test.
+
+● Write(store_test.go)
+  ⎿  Added 36 lines, removed 33 lines
+       2  
+       3  import "testing"
+       4  
+       5 -func TestSingleNewReleaseStatement(t *testing.T) {             
+       6 -  customer := &Customer{"Fred", nil}                           
+       7 -  customer.Add(&Rental{&Movie{"The Cell", NewRelease}, 3})     
+       8 -                                                               
+       9 -  want := "Rental Record for Fred\n\tThe Cell\t9\nYou owed 9\nY
+         -ou earned 2 frequent renter points\n"                          
+      10 -  if got := customer.Statement(); got != want {                
+      11 -    t.Errorf("Got: %s\nWant: %s", got, want)                   
+       5 +func TestRentalChargesAndPoints(t *testing.T) {                
+       6 +  cases := []struct {                                          
+       7 +    name   string                                              
+       8 +    code   PriceCode                                           
+       9 +    days   int                                                 
+      10 +    charge float64                                             
+      11 +    points int                                                 
+      12 +  }{                                                           
+      13 +    {name: "regular, within grace period", code: RegularMovie, 
+         +days: 1, charge: 2.0, points: 1},                              
+      14 +    {name: "regular, at grace boundary", code: RegularMovie, da
+         +ys: 2, charge: 2.0, points: 1},                                
+      15 +    {name: "regular, beyond grace period", code: RegularMovie, 
+         +days: 3, charge: 3.5, points: 1},                              
+      16 +    {name: "childrens, within grace period", code: ChildrensMov
+         +ie, days: 3, charge: 1.5, points: 1},                          
+      17 +    {name: "childrens, beyond grace period", code: ChildrensMov
+         +ie, days: 4, charge: 3.0, points: 1},                          
+      18 +    {name: "new release, single day", code: NewRelease, days: 1
+         +, charge: 3.0, points: 1},                                     
+      19 +    {name: "new release, multiple days", code: NewRelease, days
+         +: 3, charge: 9.0, points: 2},                                  
+      20    }
+      13 -}                                                              
+      14 -                                                               
+      15 -func TestDualReleaseStatement(t *testing.T) {                  
+      16 -  customer := &Customer{"Fred", nil}                           
+      17 -  customer.Add(&Rental{&Movie{"The Cell", NewRelease}, 3})     
+      18 -  customer.Add(&Rental{&Movie{"The Tigger Movie", NewRelease}, 
+         -3})                                                            
+      19 -                                                               
+      20 -  want := "Rental Record for Fred\n\tThe Cell\t9\n\tThe Tigger 
+         -Movie\t9\nYou owed 18\nYou earned 4 frequent renter points\n"  
+      21 -  if got := customer.Statement(); got != want {                
+      22 -    t.Errorf("Got: %s\nWant: %s", got, want)                   
+      21 +  for _, test := range cases {                                 
+      22 +    t.Run(test.name, func(t *testing.T) {                      
+      23 +      rental := &Rental{Movie: &Movie{Title: "Any", PriceCode: 
+         +test.code}, DaysRented: test.days}                             
+      24 +      if charge := rental.Charge(); charge != test.charge {    
+      25 +        t.Errorf("charge: got %v, want %v", charge, test.charge
+         +)                                                              
+      26 +      }                                                        
+      27 +      if points := rental.Points(); points != test.points {    
+      28 +        t.Errorf("points: got %v, want %v", points, test.points
+         +)                                                              
+      29 +      }                                                        
+      30 +    })                                                         
+      31    }
+      32  }
+      33  
+      26 -func TestSingleChildrensStatement(t *testing.T) {              
+      27 -  customer := &Customer{"Fred", nil}                           
+      28 -  customer.Add(&Rental{&Movie{"The Tigger Movie", ChildrensMovi
+         -e}, 3})                                                        
+      34 +func TestCustomerStatement(t *testing.T) {                     
+      35 +  customer := &Customer{name: "Fred"}                          
+      36 +  customer.Add(&Rental{Movie: &Movie{Title: "The Cell", PriceCo
+         +de: NewRelease}, DaysRented: 3})                               
+      37 +  customer.Add(&Rental{Movie: &Movie{Title: "The Tigger Movie",
+         + PriceCode: ChildrensMovie}, DaysRented: 4})                   
+      38  
+      30 -  want := "Rental Record for Fred\n\tThe Tigger Movie\t1.5\nYou
+         - owed 1.5\nYou earned 1 frequent renter points\n"              
+      31 -  if got := customer.Statement(); got != want {                
+      32 -    t.Errorf("Got: %s\nWant: %s", got, want)                   
+      33 -  }                                                            
+      34 -}                                                              
+      39 +  want := "" +                                                 
+      40 +    "Rental Record for Fred\n" +                               
+      41 +    "\tThe Cell\t9\n" +                                        
+      42 +    "\tThe Tigger Movie\t3\n" +                                
+      43 +    "You owed 12\n" +                                          
+      44 +    "You earned 3 frequent renter points\n"                    
+      45  
+      36 -func TestMultipleRegularStatement(t *testing.T) {              
+      37 -  customer := &Customer{"Fred", nil}                           
+      38 -  customer.Add(&Rental{&Movie{"Plan 9 from Outer Space", Regula
+         -rMovie}, 1})                                                   
+      39 -  customer.Add(&Rental{&Movie{"8 1/2", RegularMovie}, 2})      
+      40 -  customer.Add(&Rental{&Movie{"Eraserhead", RegularMovie}, 3}) 
+      41 -                                                               
+      42 -  want := "Rental Record for Fred\n\tPlan 9 from Outer Space\t2
+         -\n\t8 1/2\t2\n\tEraserhead\t3.5\nYou owed 7.5\nYou earned 3 fre
+         -quent renter points\n"                                         
+      46    if got := customer.Statement(); got != want {
+      44 -    t.Errorf("Got: %s\nWant: %s", got, want)                   
+      47 +    t.Errorf("\n got: %q\nwant: %q", got, want)                
+      48    }
+      49  }
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Tests pass. Now let me re-run all three tools on the refactored code.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● crap4go was run via go run before. Let me install it too.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● CRAP maxes at 4.0 (≤5 ✓), 100% coverage, and DRY reports zero candidates. Now
+  the mutation run.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All three goals are met. The mutation tool appended a bookkeeping manifest
+  footer to store.go; let me strip that so the delivered source stays clean,
+  then do a final confirmation run.
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(store.go)
+  ⎿  Removed 4 lines
+      120    }
+      121    return result
+      122  }
+      123 -                                                              
+      124 -// mutate4go-manifest-begin                                   
+      125 -// {"version":1,"tested_at":"2026-07-08T22:51:54Z","module_has
+          -h":"b2efc9a21ed341876dc5226f9bedf8e71fcc31bcfc57f561c5f88818a7
+          -83f155","functions":[{"id":"func/Rental.Charge","name":"Rental
+          -.Charge","line":26,"end_line":28,"hash":"4ce9d625b75d7bb7cb851
+          -a49830afa98a8ad54e0dbc2a57c5a83ca45d81181c4"},{"id":"func/Rent
+          -al.Points","name":"Rental.Points","line":30,"end_line":32,"has
+          -h":"9fd289980e3c7aafd7addb505b156b6c9694b44d3bde41061a72d64a3e
+          -9cf967"},{"id":"func/Customer.Add","name":"Customer.Add","line
+          -":39,"end_line":41,"hash":"9a8271fd13a00613ec59a60fb5d09b5d143
+          -82c52c534982ddb653113aa9ec73d"},{"id":"func/Customer.TotalChar
+          -ge","name":"Customer.TotalCharge","line":43,"end_line":45,"has
+          -h":"cebcf1aa7f38c1cd692f8d43390dc28a5b733384ca2cbe02bf47d509c0
+          -e423d4"},{"id":"func/Customer.TotalPoints","name":"Customer.To
+          -talPoints","line":47,"end_line":49,"hash":"f4e05dd9aeab39711a3
+          -49073291c1f06dda0dbdfd24e2ee5a742fda07baf38e9"},{"id":"func/Cu
+          -stomer.Statement","name":"Customer.Statement","line":51,"end_l
+          -ine":60,"hash":"4b53f45eb79a84ca2c426ae35e6d8bf55a37c7be620a7f
+          -a09bdb0948c26b945b"},{"id":"func/priceFor","name":"priceFor","
+          -line":68,"end_line":77,"hash":"1f32558963e975eb49159fbd890c275
+          -6d671e45c6ef68a91144a62b7674e5eef"},{"id":"func/regularPrice.c
+          -harge","name":"regularPrice.charge","line":81,"end_line":83,"h
+          -ash":"e72e5389005632972d4a8940cee85e18d3f63e233d04d9a43dd6755f
+          -f9011d53"},{"id":"func/regularPrice.points","name":"regularPri
+          -ce.points","line":85,"end_line":87,"hash":"4f84f9dd7fa73eb5334
+          -5c71cc6d34bdf7db66d4cfc4b59572a8aa37dade03d2f"},{"id":"func/ch
+          -ildrensPrice.charge","name":"childrensPrice.charge","line":91,
+          -"end_line":93,"hash":"a52cdd97ea3aa5d79ecefeedbc1a7d7aa8dcbe42
+          -e71014caea3223e9c8d11529"},{"id":"func/childrensPrice.points",
+          -"name":"childrensPrice.points","line":95,"end_line":97,"hash":
+          -"5c86c91b738305fb6d9d8c87b3fde85f80b898a8ec7122519d23a28498f98
+          -4da"},{"id":"func/newReleasePrice.charge","name":"newReleasePr
+          -ice.charge","line":101,"end_line":103,"hash":"dc1660cb756f97c3
+          -5135fbbfb6c449e6a8a7c39e0fa472ef89c70c875d6b561f"},{"id":"func
+          -/newReleasePrice.points","name":"newReleasePrice.points","line
+          -":105,"end_line":110,"hash":"d2f318eaf403154a79f2b4845ba2f8e70
+          -47968d4c4d26a62705a126c8d8b5fae"},{"id":"func/lateFee","name":
+          -"lateFee","line":113,"end_line":115,"hash":"f275a03afbca01e8b6
+          -2df0a238a1c01675c040019386ebd0d2bd89faf2fe8906"},{"id":"func/s
+          -um","name":"sum","line":117,"end_line":122,"hash":"008665d49ec
+          -236f64fb814dd4eadaa91fe35dd35ea0ba04eb05a9a2ceedb994b"}]}     
+      126 -// mutate4go-manifest-end                                     
+
+● Let me confirm the clean file still builds and tests pass.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All three goals are achieved. Here's the summary.
+
+  Results: baseline → final
+
+  ┌────────────────┬─────────────────────────────┬──────────────────────────┐
+  │  Tool (goal)   │          Baseline           │          Final           │
+  ├────────────────┼─────────────────────────────┼──────────────────────────┤
+  │ mutate4go (no  │ 24 sites — 18 killed, 4     │ 11 sites — 11 killed, 0  │
+  │ survivors)     │ survived, 2 uncovered       │ survived, 0 uncovered    │
+  ├────────────────┼─────────────────────────────┼──────────────────────────┤
+  │ crap4go (CRAP  │ Customer.Statement = 9.0    │ worst = priceFor 4.0;    │
+  │ ≤ 5)           │ (CC 9, 95.5% cov)           │ everything else ≤ 2.0;   │
+  │                │                             │ 100% cov                 │
+  ├────────────────┼─────────────────────────────┼──────────────────────────┤
+  │ dry4go (DRY)   │ 6 shape-twins (the four     │ 0 candidates             │
+  │                │ brittle tests)              │                          │
+  └────────────────┴─────────────────────────────┴──────────────────────────┘
+
+  What changed and why
+
+  Business rules pulled out of the UI (store.go). The 40-line Statement (CC 9)
+  that mixed pricing, loyalty points, and formatting is now a polymorphic price
+  interface with one small type per category (regularPrice, childrensPrice,
+  newReleasePrice), each owning its own charge/points. Statement is now purely
+  rendering (CC 2), and Rental.Charge/Points + Customer.TotalCharge/TotalPoints
+  expose the rules as testable business methods.
+
+  The equivalent-mutant problem, solved structurally. Three of the four baseline
+  survivors were > → >= on late-fee thresholds (DaysRented > 2, > 3). Those are
+  genuinely equivalent mutants: crossing the boundary adds exactly (days − 
+  threshold) × 1.5 = 0, so no test can distinguish them. I replaced the
+  branch-and-subtract with a clamped formula, lateFee(days, allowed) = max(0, 
+  days-allowed) * 1.5, which removes the comparison entirely — so the mutation
+  site no longer exists rather than surviving unkillably. The remaining
+  new-release bonus-point > is not equivalent and is now killed by an explicit
+  single-day test.
+
+  DRY. The two accumulator loops collapse into one generic sum(items, project)
+  used by both totals via method expressions ((*Rental).Charge). The six
+  shape-twin tests became one table-driven behavioral test.
+
+  Tests rewritten to assert behavior, not strings. TestRentalChargesAndPoints
+  covers each category at its grace boundary and beyond (including the two
+  previously-uncovered/under-tested cases: new-release 1-day and childrens
+  4-day). A single TestCustomerStatement covers rendering.
+
+  One note: mutate4go writes a manifest comment footer into store.go after each
+  run — I stripped it so the delivered source is clean, but re-running the tool
+  will re-add it (that's its normal bookkeeping, not a code change).
+
+✻ Cooked for 6m 40s
+
+※ recap: Refactored the movie-rental invoice code to hit all three quality goals: zero surviving mutations, CRAP ≤5 everywhere, and no DRY duplication, with tests rewritten to assert behavior. All tools confirm success, so the work is complete unless you want further changes. (disable recaps in /config)
