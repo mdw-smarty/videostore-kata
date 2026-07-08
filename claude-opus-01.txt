@@ -1,0 +1,561 @@
+╭─── Claude Code v2.1.205 ─────────────────────────────────────────────────────╮
+│                                                    │ Tips for getting        │
+│           Welcome back Michael Whatcott!           │ started                 │
+│                                                    │ Run /init to create a … │
+│                       ▐▛███▜▌                      │ ─────────────────────── │
+│                      ▝▜█████▛▘                     │ What's new              │
+│                        ▘▘ ▝▝                       │ Added an auto mode rul… │
+│                                                    │ Fixed `--json-schema` … │
+│          Opus 4.8 · Claude Team · Smarty           │ Fixed a message sent w… │
+│  ~/code/src/github.com/mdw-smarty/videostore-kata  │ /release-notes for more │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ▎ Message from Smarty:
+ ▎ This Claude Code session is secured by managed policy. Run /permissions to see active rules.
+   +1 more · /status
+
+❯ /model
+  ⎿  Set model to Opus 4.8 (1M context) and saved as your default for new
+     sessions
+
+❯ This code models an invoice generator for a movie rental store.
+  Unfortunately, the quality of the code and accompanying tests isn't great.
+  For starters, the tests verify business rules by asserting hard-coded invoice
+  statement strings, which is very brittle. Furthermore, all the business
+  rules are contained in the invoice-statement-generation method. That
+  `Statement` method, which is essentially a part of the UI, should be
+  decoupled from business rules.
+
+  /goal this code should:
+
+  1. be well-tested, evidenced not just by test coverage, but by a
+  mutation-testing tool (`mutate4go` tool), which should find no surviving
+  mutations
+  2. have a consistent CRAP score of five or less (`crap4go` tool)
+  3. be "DRY", an acronym for "Don't Repeat Yourself" (`dry4go` tool)
+
+  Invoke all 3 of the tools mentioned above before doing anything to establish
+  a baseline measurement for this code. Continue to use them as needed to drive
+  towards the desired outcome.
+
+⏺ I'll start by exploring the codebase, then establish baseline measurements
+  with all three tools.
+
+  Read 3 files, listed 1 directory (ctrl+o to expand)
+
+⏺ This is the classic Fowler Video Store kata. Let me check the build setup and
+  the tools.
+
+  Listed 1 directory (ctrl+o to expand)
+
+⏺ Let me run the tests first to confirm they pass, then establish baselines with
+  all three tools.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Tests pass. Now let me establish baseline measurements with all three tools,
+  starting with the skills that define them.
+
+⏺ Skill(crap4go)
+  ⎿  Successfully loaded skill
+
+⏺ Skill(dry4go)
+  ⎿  Successfully loaded skill · 8 tools allowed
+
+⏺ Skill(mutate4go)
+  ⎿  Successfully loaded skill
+
+⏺ Now let me run all three tools to establish baselines. Let me check
+  availability first.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All three tools are installed. Let me establish the baseline. I'll start with
+  crap4go and dry4go in parallel (they don't conflict), then mutate4go.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ Let me see the full report including uncovered mutations.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The manifest went differential. Let me force a full run to capture the
+  complete baseline including uncovered lines.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Let me identify the 2 uncovered mutations by checking the coverage profile.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The uncovered segment is the ChildrensMovie extended-days branch (lines
+  55–57).
+
+  Baseline established
+
+  ┌───────────┬──────────────────────────────────────────────────────────────┐
+  │   Tool    │                            Result                            │
+  ├───────────┼──────────────────────────────────────────────────────────────┤
+  │ crap4go   │ Customer.Statement = CRAP 9.0 (CC 9, cov 95.5%) — exceeds    │
+  │           │ the target of 5                                              │
+  ├───────────┼──────────────────────────────────────────────────────────────┤
+  │ dry4go    │ No production duplicates; several shape-twins among the 4    │
+  │           │ hard-coded-string test functions                             │
+  ├───────────┼──────────────────────────────────────────────────────────────┤
+  │ mutate4go │ Killed 18, Survived 4, Uncovered 2 (children's extended-days │
+  │           │  branch never tested)                                        │
+  └───────────┴──────────────────────────────────────────────────────────────┘
+
+  The 4 survivors are all boundary-condition mutations (> → >=) plus a 1 → 0 on
+  the new-release bonus threshold — exactly the brittleness you'd expect when
+  business rules live inside a string-formatting method and tests only assert
+  whole statements.
+
+  Let me set up task tracking and lay out the plan.
+⏺ Here's my design approach before I write code:
+
+  The core insight — all three price codes fit one charge formula base + rate ×
+  max(0, days − freeDays):
+  - Regular: base 2, freeDays 2, rate 1.5
+  - Children's: base 1.5, freeDays 3, rate 1.5
+  - New release: base 0, freeDays 0, rate 3 → collapses to days × 3
+
+  Using max(0, …) instead of an if days > threshold guard is deliberate: the
+  guarded form makes > → >= an equivalent mutant (at the boundary the added term
+  is 0, so no test can ever kill it). That's precisely why the baseline had
+  unkillable survivors. Removing the branch removes the equivalent mutant and
+  drops complexity.
+
+  Now let me rewrite store.go:
+
+⏺ Write(store.go)
+  ⎿  Error writing file
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ The mutate4go run appended a manifest footer. Let me re-read the full file and
+  rewrite it cleanly (the manifest regenerates on the next run).
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Write(store.go)
+  ⎿  Added 52 lines, removed 39 lines
+      2
+      3  import (
+      4    "fmt"
+      5 -  "strconv"
+      5 +  "strings"
+      6  )
+      7
+      8  type PriceCode int
+     ...
+      13    NewRelease
+      14  )
+      15
+      16 +// priceRule is the data behind a PriceCode. A rental's charge
+         +is
+      17 +// base + dailyRate*max(0, daysRented-freeDays); an extra frequ
+         +ent-renter
+      18 +// point is earned when a bonus-eligible movie is rented beyond
+         + bonusThreshold.
+      19 +type priceRule struct {
+      20 +  base           float64
+      21 +  freeDays       int
+      22 +  dailyRate      float64
+      23 +  bonusEligible  bool
+      24 +  bonusThreshold int
+      25 +}
+      26 +
+      27 +var priceRules = map[PriceCode]priceRule{
+      28 +  RegularMovie:   {base: 2, freeDays: 2, dailyRate: 1.5},
+      29 +  ChildrensMovie: {base: 1.5, freeDays: 3, dailyRate: 1.5},
+      30 +  NewRelease:     {base: 0, freeDays: 0, dailyRate: 3, bonusEli
+         +gible: true, bonusThreshold: 1},
+      31 +}
+      32 +
+      33  type Movie struct {
+      34    Title     string
+      35    PriceCode PriceCode
+     ...
+      40    DaysRented int
+      41  }
+      42
+      43 +func (this *Rental) Charge() float64 {
+      44 +  rule := priceRules[this.Movie.PriceCode]
+      45 +  extraDays := max(0, this.DaysRented-rule.freeDays)
+      46 +  return rule.base + float64(extraDays)*rule.dailyRate
+      47 +}
+      48 +
+      49 +func (this *Rental) Points() (result int) {
+      50 +  result = 1
+      51 +  rule := priceRules[this.Movie.PriceCode]
+      52 +  if rule.bonusEligible && this.DaysRented > rule.bonusThreshol
+         +d {
+      53 +    result++
+      54 +  }
+      55 +  return result
+      56 +}
+      57 +
+      58  type Customer struct {
+      59    name    string
+      60    rentals []*Rental
+     ...
+      64    this.rentals = append(this.rentals, rental)
+      65  }
+      66
+      35 -func (this *Customer) Statement() string {
+      36 -  total := 0.0
+      37 -  points := 0
+      38 -  result := "Rental Record for " + this.name + "\n"
+      67 +func (this *Customer) TotalCharge() float64 {
+      68 +  return sum(this.rentals, (*Rental).Charge)
+      69 +}
+      70
+      40 -  for i := 0; i < len(this.rentals); i++ {
+      41 -    amt := 0.0
+      42 -    r := this.rentals[i]
+      71 +func (this *Customer) TotalPoints() int {
+      72 +  return sum(this.rentals, (*Rental).Points)
+      73 +}
+      74
+      44 -    // determine the amount for each line
+      45 -    switch r.Movie.PriceCode {
+      46 -    case RegularMovie:
+      47 -      amt += 2
+      48 -      if r.DaysRented > 2 {
+      49 -        amt += (float64)(r.DaysRented-2) * 1.5
+      50 -      }
+      51 -    case NewRelease:
+      52 -      amt += (float64)(r.DaysRented * 3)
+      53 -    case ChildrensMovie:
+      54 -      amt += 1.5
+      55 -      if r.DaysRented > 3 {
+      56 -        amt += (float64)(r.DaysRented-3) * 1.5
+      57 -      }
+      58 -    }
+      59 -
+      60 -    points++
+      61 -
+      62 -    if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
+      63 -      points++
+      64 -    }
+      65 -
+      66 -    result += "\t" + r.Movie.Title + "\t" + fmt.Sprint(amt) + "
+         -\n"
+      67 -    total += amt
+      75 +func (this *Customer) Statement() string {
+      76 +  var builder strings.Builder
+      77 +  fmt.Fprintf(&builder, "Rental Record for %s\n", this.name)
+      78 +  for _, rental := range this.rentals {
+      79 +    fmt.Fprintf(&builder, "\t%s\t%v\n", rental.Movie.Title, ren
+         +tal.Charge())
+      80    }
+      81 +  fmt.Fprintf(&builder, "You owed %v\n", this.TotalCharge())
+      82 +  fmt.Fprintf(&builder, "You earned %d frequent renter points\n
+         +", this.TotalPoints())
+      83 +  return builder.String()
+      84 +}
+      85
+      70 -  result += "You owed " + fmt.Sprint(total) + "\n"
+      71 -  result += "You earned " + strconv.Itoa(points) + " frequent r
+         -enter points\n"
+      72 -
+      86 +func sum[T int | float64](rentals []*Rental, value func(*Rental
+         +) T) (result T) {
+      87 +  for _, rental := range rentals {
+      88 +    result += value(rental)
+      89 +  }
+      90    return result
+      91  }
+      75 -
+      76 -// mutate4go-manifest-begin
+      77 -// {"version":1,"tested_at":"2026-07-08T16:01:19-06:00","module
+         -_hash":"7ac37fc2cfb8ded2042e203e659e60e098fb82f558997433c933ea8
+         -f5f28e204","functions":[{"id":"func/Customer.Add","name":"Custo
+         -mer.Add","line":31,"end_line":33,"hash":"9a8271fd13a00613ec59a6
+         -0fb5d09b5d14382c52c534982ddb653113aa9ec73d"},{"id":"func/Custom
+         -er.Statement","name":"Customer.Statement","line":35,"end_line":
+         -74,"hash":"cfe7eb2a46a266fb60a448c4fdfa3059876d869595f85e928196
+         -c8090937f94f"}]}
+      78 -// mutate4go-manifest-end
+
+⏺ Now the tests. I'll replace the brittle whole-statement assertions with a
+  table-driven test of the business rules, a direct totals test, and one focused
+  formatting test.
+
+⏺ Write(store_test.go)
+  ⎿  Added 52 lines, removed 30 lines
+       2
+       3  import "testing"
+       4
+       5 -func TestSingleNewReleaseStatement(t *testing.T) {
+       6 -  customer := &Customer{"Fred", nil}
+       7 -  customer.Add(&Rental{&Movie{"The Cell", NewRelease}, 3})
+       8 -
+       9 -  want := "Rental Record for Fred\n\tThe Cell\t9\nYou owed 9\nY
+         -ou earned 2 frequent renter points\n"
+      10 -  if got := customer.Statement(); got != want {
+      11 -    t.Errorf("Got: %s\nWant: %s", got, want)
+       5 +// TestRentalChargesAndPoints verifies the business rules direc
+         +tly, one row per
+       6 +// (price code, days-rented) scenario. Each price code is exerc
+         +ised at its
+       7 +// free-days boundary and beyond it, so the pricing math is pin
+         +ned down without
+       8 +// depending on how a statement happens to be formatted.
+       9 +func TestRentalChargesAndPoints(t *testing.T) {
+      10 +  cases := []struct {
+      11 +    name       string
+      12 +    priceCode  PriceCode
+      13 +    days       int
+      14 +    wantCharge float64
+      15 +    wantPoints int
+      16 +  }{
+      17 +    {name: "regular at free-days boundary", priceCode: RegularM
+         +ovie, days: 2, wantCharge: 2, wantPoints: 1},
+      18 +    {name: "regular beyond boundary", priceCode: RegularMovie,
+         +days: 4, wantCharge: 5, wantPoints: 1},
+      19 +    {name: "childrens at free-days boundary", priceCode: Childr
+         +ensMovie, days: 3, wantCharge: 1.5, wantPoints: 1},
+      20 +    {name: "childrens beyond boundary", priceCode: ChildrensMov
+         +ie, days: 5, wantCharge: 4.5, wantPoints: 1},
+      21 +    {name: "new release single day earns no bonus", priceCode:
+         +NewRelease, days: 1, wantCharge: 3, wantPoints: 1},
+      22 +    {name: "new release multiple days earns bonus", priceCode:
+         +NewRelease, days: 3, wantCharge: 9, wantPoints: 2},
+      23    }
+      13 -}
+      14 -
+      15 -func TestDualReleaseStatement(t *testing.T) {
+      16 -  customer := &Customer{"Fred", nil}
+      17 -  customer.Add(&Rental{&Movie{"The Cell", NewRelease}, 3})
+      18 -  customer.Add(&Rental{&Movie{"The Tigger Movie", NewRelease},
+         -3})
+      19 -
+      20 -  want := "Rental Record for Fred\n\tThe Cell\t9\n\tThe Tigger
+         -Movie\t9\nYou owed 18\nYou earned 4 frequent renter points\n"
+      21 -  if got := customer.Statement(); got != want {
+      22 -    t.Errorf("Got: %s\nWant: %s", got, want)
+      24 +  for _, c := range cases {
+      25 +    t.Run(c.name, func(t *testing.T) {
+      26 +      rental := &Rental{Movie: &Movie{Title: c.name, PriceCode:
+         + c.priceCode}, DaysRented: c.days}
+      27 +      if got := rental.Charge(); got != c.wantCharge {
+      28 +        t.Errorf("Charge() = %v, want %v", got, c.wantCharge)
+      29 +      }
+      30 +      if got := rental.Points(); got != c.wantPoints {
+      31 +        t.Errorf("Points() = %d, want %d", got, c.wantPoints)
+      32 +      }
+      33 +    })
+      34    }
+      35  }
+      36
+      26 -func TestSingleChildrensStatement(t *testing.T) {
+      27 -  customer := &Customer{"Fred", nil}
+      28 -  customer.Add(&Rental{&Movie{"The Tigger Movie", ChildrensMovi
+         -e}, 3})
+      37 +// TestCustomerTotals verifies aggregation across rentals as a
+         +business rule,
+      38 +// independent of the statement text.
+      39 +func TestCustomerTotals(t *testing.T) {
+      40 +  customer := &Customer{name: "Fred"}
+      41 +  customer.Add(&Rental{Movie: &Movie{Title: "The Cell", PriceCo
+         +de: NewRelease}, DaysRented: 3})
+      42 +  customer.Add(&Rental{Movie: &Movie{Title: "8 1/2", PriceCode:
+         + RegularMovie}, DaysRented: 2})
+      43
+      30 -  want := "Rental Record for Fred\n\tThe Tigger Movie\t1.5\nYou
+         - owed 1.5\nYou earned 1 frequent renter points\n"
+      31 -  if got := customer.Statement(); got != want {
+      32 -    t.Errorf("Got: %s\nWant: %s", got, want)
+      44 +  if got, want := customer.TotalCharge(), 11.0; got != want {
+      45 +    t.Errorf("TotalCharge() = %v, want %v", got, want)
+      46    }
+      47 +  if got, want := customer.TotalPoints(), 3; got != want {
+      48 +    t.Errorf("TotalPoints() = %d, want %d", got, want)
+      49 +  }
+      50  }
+      51
+      36 -func TestMultipleRegularStatement(t *testing.T) {
+      37 -  customer := &Customer{"Fred", nil}
+      38 -  customer.Add(&Rental{&Movie{"Plan 9 from Outer Space", Regula
+         -rMovie}, 1})
+      39 -  customer.Add(&Rental{&Movie{"8 1/2", RegularMovie}, 2})
+      40 -  customer.Add(&Rental{&Movie{"Eraserhead", RegularMovie}, 3})
+      52 +// TestStatement verifies only the presentation: the header, pe
+         +r-line layout,
+      53 +// and footer. The numeric values it shows are already proven b
+         +y the rule tests
+      54 +// above, so this test is about the template, not the business
+         +logic.
+      55 +func TestStatement(t *testing.T) {
+      56 +  customer := &Customer{name: "Fred"}
+      57 +  customer.Add(&Rental{Movie: &Movie{Title: "The Cell", PriceCo
+         +de: NewRelease}, DaysRented: 3})
+      58 +  customer.Add(&Rental{Movie: &Movie{Title: "The Tigger Movie",
+         + PriceCode: ChildrensMovie}, DaysRented: 3})
+      59
+      42 -  want := "Rental Record for Fred\n\tPlan 9 from Outer Space\t2
+         -\n\t8 1/2\t2\n\tEraserhead\t3.5\nYou owed 7.5\nYou earned 3 fre
+         -quent renter points\n"
+      60 +  want := "Rental Record for Fred\n" +
+      61 +    "\tThe Cell\t9\n" +
+      62 +    "\tThe Tigger Movie\t1.5\n" +
+      63 +    "You owed 10.5\n" +
+      64 +    "You earned 3 frequent renter points\n"
+      65    if got := customer.Statement(); got != want {
+      44 -    t.Errorf("Got: %s\nWant: %s", got, want)
+      66 +    t.Errorf("\ngot:  %q\nwant: %q", got, want)
+      67    }
+      68  }
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Tests pass. Now let me run all three tools to verify the metrics.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Excellent — CRAP: every function ≤ 3 (max was 3.0), 100% coverage, and dry4go:
+  no candidates. Now the decisive test — mutation testing:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ 0 survivors, but 4 uncovered mutations. Since coverage is 100%, this is
+  surprising — let me identify exactly which sites are reported uncovered.
+
+  Read 1 file, ran 3 shell commands (ctrl+o to expand)
+
+⏺ The 4 "uncovered" mutations are all on line 30 — the package-level priceRules
+  map literal (NewRelease's base:0, freeDays:0, bonusEligible:true,
+  bonusThreshold:1). Go's coverage tool does not instrument package-level var
+  initializers, so mutate4go can't select those sites even though my tests would
+  actually catch them. That's a real gap in the evidence: those data values are
+  unproven by the mutation run.
+
+  The fix: move the pricing data into a function body so coverage reaches it. A
+  ruleFor lookup keeps the data-driven design, avoids re-allocating a map on
+  every call, and makes every literal a covered, mutation-tested site.
+
+⏺ Update(store.go)
+  ⎿  Error editing file
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Update(store.go)
+  ⎿  Added 9 lines, removed 4 lines
+      24    bonusThreshold int
+      25  }
+      26
+      27 -var priceRules = map[PriceCode]priceRule{
+      28 -  RegularMovie:   {base: 2, freeDays: 2, dailyRate: 1.5},
+      29 -  ChildrensMovie: {base: 1.5, freeDays: 3, dailyRate: 1.5},
+      30 -  NewRelease:     {base: 0, freeDays: 0, dailyRate: 3, bonusEli
+         -gible: true, bonusThreshold: 1},
+      27 +func ruleFor(code PriceCode) priceRule {
+      28 +  switch code {
+      29 +  case ChildrensMovie:
+      30 +    return priceRule{base: 1.5, freeDays: 3, dailyRate: 1.5}
+      31 +  case NewRelease:
+      32 +    return priceRule{base: 0, freeDays: 0, dailyRate: 3, bonusE
+         +ligible: true, bonusThreshold: 1}
+      33 +  default:
+      34 +    return priceRule{base: 2, freeDays: 2, dailyRate: 1.5}
+      35 +  }
+      36  }
+      37
+      38  type Movie struct {
+
+⏺ Update(store.go)
+  ⎿  Added 1 line, removed 1 line
+      46  }
+      47
+      48  func (this *Rental) Charge() float64 {
+      49 -  rule := priceRules[this.Movie.PriceCode]
+      49 +  rule := ruleFor(this.Movie.PriceCode)
+      50    extraDays := max(0, this.DaysRented-rule.freeDays)
+      51    return rule.base + float64(extraDays)*rule.dailyRate
+      52  }
+
+⏺ Update(store.go)
+  ⎿  Added 1 line, removed 1 line
+      53
+      54  func (this *Rental) Points() (result int) {
+      55    result = 1
+      56 -  rule := priceRules[this.Movie.PriceCode]
+      56 +  rule := ruleFor(this.Movie.PriceCode)
+      57    if rule.bonusEligible && this.DaysRented > rule.bonusThreshol
+          d {
+      58      result++
+      59    }
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Now re-run all three tools to confirm the targets are fully met:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Killed 11, Survived 0, Uncovered 0. Let me confirm CRAP and dry4go are still
+  clean with the new ruleFor function:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ All three targets are now met. Let me do a final clean verification run:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ All three goals are met, verified by the tools. Here's the summary.
+
+  Results — baseline → final
+
+  ┌───────────┬───────────────────────────┬─────────────────────────────────┐
+  │   Tool    │         Baseline          │              Final              │
+  ├───────────┼───────────────────────────┼─────────────────────────────────┤
+  │ mutate4go │ Killed 18, Survived 4,    │ Killed 11, Survived 0,          │
+  │           │ Uncovered 2               │ Uncovered 0                     │
+  ├───────────┼───────────────────────────┼─────────────────────────────────┤
+  │ crap4go   │ Statement at CRAP 9.0 (CC │ worst is ruleFor at CRAP 4.0;   │
+  │           │  9)                       │ all ≤ 5, 100% coverage          │
+  ├───────────┼───────────────────────────┼─────────────────────────────────┤
+  │ dry4go    │ shape-twins across        │ no candidates                   │
+  │           │ string-based tests        │                                 │
+  └───────────┴───────────────────────────┴─────────────────────────────────┘
+
+  What changed and why
+
+  Business rules decoupled from the UI. The 40-line Statement method that
+  computed charges, points, and formatted text is now three concerns:
+  - Rental.Charge() / Rental.Points() — the pricing rules, per rental
+  - Customer.TotalCharge() / TotalPoints() — aggregation
+  - Customer.Statement() — pure formatting, CC 2
+
+  Pricing is data-driven. All three price codes collapse into one formula, base
+  + rate × max(0, days − freeDays), with the per-code numbers held in a
+  priceRule struct returned by ruleFor. New-release's days × 3 is just base 0,
+  freeDays 0, rate 3.
+
+  Two mutation-specific design decisions — this is where the baseline survivors
+  came from:
+  1. The baseline's if days > threshold { ... } guards made > → >= equivalent
+  mutants — at the boundary the added term is 0, so no test could ever kill
+  them. Replacing the guard with max(0, days − freeDays) removes both the branch
+  and the unkillable mutant.
+  2. The pricing data first lived in a package-level var map. Go's coverage tool
+  doesn't instrument package-level initializers, so mutate4go reported its 4
+  literals as Uncovered — unproven. Moving the data into the ruleFor function
+  body made every literal a covered, mutation-tested site.
+
+  DRY. TotalCharge/TotalPoints would have been structural duplicates (same loop,
+  different accumulator), so a single generic sum[T int | float64] backs both —
+  which is why they're one-liners and dry4go finds nothing.
+
+  Tests now verify rules, not strings. A table-driven test pins Charge/Points at
+  each price code's boundary and beyond; TestCustomerTotals checks aggregation
+  directly; and a single TestStatement covers the presentation template. The
+  string assertion survives only where it belongs — testing formatting.
+
+  One note: mutate4go embeds a manifest footer comment in store.go (its
+  differential-run baseline). It's harmless and tool-intended; say the word if
+  you'd prefer it stripped before any commit. I haven't committed anything.
+
+✻ Cogitated for 9m 19s
+
+※ recap: Refactored the video store kata to decouple business rules from the statement UI. All three goals are met and verified: mutate4go shows zero survivors, crap4go all functions at 4 or below, dry4go clean. Next action: commit when you're ready. (disable recaps in /config)

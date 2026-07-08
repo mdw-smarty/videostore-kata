@@ -1,0 +1,4 @@
+- Opus recognized the kata as Martin Fowler's
+- StringBuilder's are in!
+- It took 5m just for Opus to establish the baseline (run all three tools) :(
+- The solution feels like the minimum amount of refactoring to satisfy all constraints. :|
