@@ -1,0 +1,3 @@
+- Used a switching strategy, resulting in max CRAP score of 4.0
+- Lots of cumbersome assignments to named result values, then separate return statements returning those results.
+- Apparently Sonnet doesn't know about string builders. :(
