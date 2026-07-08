@@ -1,0 +1,2 @@
+- It only measured CRAP score at first. Then dove right in to fixing things. We didn't get mutate4go or dry4go until after all the code was written.
+- It's using a map lookup to 'switch' on price type. (which achieved a lower CRAP score, smart little devil)
