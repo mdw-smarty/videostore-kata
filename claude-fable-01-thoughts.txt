@@ -1,0 +1,4 @@
+- Looks like Opus is the only model that knows about strings.Builder :(
+- This is by far the most economical transformation, resulting in the shortest implementation.
+- Fable didn't extract any code to separate files.
+- Fable's use of generics + a callback was interesting (I really wish there was a generic sum func in the stdlib or builtin)
