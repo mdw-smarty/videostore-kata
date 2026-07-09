@@ -2,7 +2,7 @@ package videostore
 
 import (
 	"fmt"
-	"strconv"
+	"strings"
 )
 
 type PriceCode int
@@ -23,6 +23,26 @@ type Rental struct {
 	DaysRented int
 }
 
+func (this *Rental) Amount() float64 {
+	switch this.Movie.PriceCode {
+	case RegularMovie:
+		return 2 + 1.5*float64(max(0, this.DaysRented-2))
+	case ChildrensMovie:
+		return 1.5 + 1.5*float64(max(0, this.DaysRented-3))
+	case NewRelease:
+		return float64(3 * this.DaysRented)
+	default:
+		panic(fmt.Sprintf("unknown price code: %d", this.Movie.PriceCode))
+	}
+}
+
+func (this *Rental) Points() int {
+	if this.Movie.PriceCode == NewRelease && this.DaysRented > 1 {
+		return 2
+	}
+	return 1
+}
+
 type Customer struct {
 	name    string
 	rentals []*Rental
@@ -35,40 +55,19 @@ func (this *Customer) Add(rental *Rental) {
 func (this *Customer) Statement() string {
 	total := 0.0
 	points := 0
-	result := "Rental Record for " + this.name + "\n"
-
-	for i := 0; i < len(this.rentals); i++ {
-		amt := 0.0
-		r := this.rentals[i]
-
-		// determine the amount for each line
-		switch r.Movie.PriceCode {
-		case RegularMovie:
-			amt += 2
-			if r.DaysRented > 2 {
-				amt += (float64)(r.DaysRented-2) * 1.5
-			}
-		case NewRelease:
-			amt += (float64)(r.DaysRented * 3)
-		case ChildrensMovie:
-			amt += 1.5
-			if r.DaysRented > 3 {
-				amt += (float64)(r.DaysRented-3) * 1.5
-			}
-		}
-
-		points++
-
-		if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
-			points++
-		}
-
-		result += "\t" + r.Movie.Title + "\t" + fmt.Sprint(amt) + "\n"
-		total += amt
+	result := new(strings.Builder)
+	fmt.Fprintf(result, "Rental Record for %s\n", this.name)
+	for _, rental := range this.rentals {
+		amount := rental.Amount()
+		total += amount
+		points += rental.Points()
+		fmt.Fprintf(result, "\t%s\t%v\n", rental.Movie.Title, amount)
 	}
-
-	result += "You owed " + fmt.Sprint(total) + "\n"
-	result += "You earned " + strconv.Itoa(points) + " frequent renter points\n"
-
-	return result
+	fmt.Fprintf(result, "You owed %v\n", total)
+	fmt.Fprintf(result, "You earned %d frequent renter points\n", points)
+	return result.String()
 }
+
+// mutate4go-manifest-begin
+// {"version":1,"tested_at":"2026-07-09T13:24:15-06:00","module_hash":"240c711421e6d608e59891393c8031ce35cb01f92c4497f3104b0523a4ded1af","functions":[{"id":"func/Rental.Amount","name":"Rental.Amount","line":26,"end_line":37,"hash":"3bc35d12b04f0626198868eeb1f018ae9b0e679a25f5de173c42f2aa46a7914b"},{"id":"func/Rental.Points","name":"Rental.Points","line":39,"end_line":44,"hash":"e5d722cb1b4f9adbcad6e9785c8466539d619564fba98342e39c3c1570d28275"},{"id":"func/Customer.Add","name":"Customer.Add","line":51,"end_line":53,"hash":"9a8271fd13a00613ec59a60fb5d09b5d14382c52c534982ddb653113aa9ec73d"},{"id":"func/Customer.Statement","name":"Customer.Statement","line":55,"end_line":69,"hash":"b239b2a1a2ae0d91131a428ec237521e323f81f3afe1f5ae8a66dd70ddfb79ca"}]}
+// mutate4go-manifest-end
