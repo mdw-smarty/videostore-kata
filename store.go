@@ -3,6 +3,7 @@ package videostore
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 type PriceCode int
@@ -23,52 +24,63 @@ type Rental struct {
 	DaysRented int
 }
 
+// priceScheme describes how a price code is charged: a flat base fee covers up
+// to freeDays, then rate is charged per additional day. A new release models a
+// pure per-day charge as base 0, freeDays 0, rate = the per-day price.
+type priceScheme struct {
+	base     float64
+	freeDays int
+	rate     float64
+}
+
+var priceSchemes map[PriceCode]priceScheme
+
+func init() {
+	priceSchemes = map[PriceCode]priceScheme{
+		RegularMovie:   {base: 2, freeDays: 2, rate: 1.5},
+		ChildrensMovie: {base: 1.5, freeDays: 3, rate: 1.5},
+		NewRelease:     {base: 0, freeDays: 0, rate: 3},
+	}
+}
+
+func (s priceScheme) charge(daysRented int) float64 {
+	return s.base + float64(max(0, daysRented-s.freeDays))*s.rate
+}
+
+func (r *Rental) charge() float64 {
+	return priceSchemes[r.Movie.PriceCode].charge(r.DaysRented)
+}
+
+func (r *Rental) points() int {
+	if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
+		return 2
+	}
+	return 1
+}
+
 type Customer struct {
 	name    string
 	rentals []*Rental
 }
 
-func (this *Customer) Add(rental *Rental) {
-	this.rentals = append(this.rentals, rental)
+func (c *Customer) Add(rental *Rental) {
+	c.rentals = append(c.rentals, rental)
 }
 
-func (this *Customer) Statement() string {
+func (c *Customer) Statement() string {
+	var b strings.Builder
+	b.WriteString("Rental Record for " + c.name + "\n")
+
 	total := 0.0
 	points := 0
-	result := "Rental Record for " + this.name + "\n"
-
-	for i := 0; i < len(this.rentals); i++ {
-		amt := 0.0
-		r := this.rentals[i]
-
-		// determine the amount for each line
-		switch r.Movie.PriceCode {
-		case RegularMovie:
-			amt += 2
-			if r.DaysRented > 2 {
-				amt += (float64)(r.DaysRented-2) * 1.5
-			}
-		case NewRelease:
-			amt += (float64)(r.DaysRented * 3)
-		case ChildrensMovie:
-			amt += 1.5
-			if r.DaysRented > 3 {
-				amt += (float64)(r.DaysRented-3) * 1.5
-			}
-		}
-
-		points++
-
-		if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
-			points++
-		}
-
-		result += "\t" + r.Movie.Title + "\t" + fmt.Sprint(amt) + "\n"
-		total += amt
+	for _, r := range c.rentals {
+		charge := r.charge()
+		total += charge
+		points += r.points()
+		b.WriteString("\t" + r.Movie.Title + "\t" + fmt.Sprint(charge) + "\n")
 	}
 
-	result += "You owed " + fmt.Sprint(total) + "\n"
-	result += "You earned " + strconv.Itoa(points) + " frequent renter points\n"
-
-	return result
+	b.WriteString("You owed " + fmt.Sprint(total) + "\n")
+	b.WriteString("You earned " + strconv.Itoa(points) + " frequent renter points\n")
+	return b.String()
 }
