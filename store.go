@@ -2,7 +2,7 @@ package videostore
 
 import (
 	"fmt"
-	"strconv"
+	"strings"
 )
 
 type PriceCode int
@@ -28,47 +28,56 @@ type Customer struct {
 	rentals []*Rental
 }
 
-func (this *Customer) Add(rental *Rental) {
-	this.rentals = append(this.rentals, rental)
+func (c *Customer) Add(rental *Rental) {
+	c.rentals = append(c.rentals, rental)
 }
 
-func (this *Customer) Statement() string {
+func (c *Customer) Statement() string {
+	var out strings.Builder
+	fmt.Fprintf(&out, "Rental Record for %s\n", c.name)
+
 	total := 0.0
 	points := 0
-	result := "Rental Record for " + this.name + "\n"
-
-	for i := 0; i < len(this.rentals); i++ {
-		amt := 0.0
-		r := this.rentals[i]
-
-		// determine the amount for each line
-		switch r.Movie.PriceCode {
-		case RegularMovie:
-			amt += 2
-			if r.DaysRented > 2 {
-				amt += (float64)(r.DaysRented-2) * 1.5
-			}
-		case NewRelease:
-			amt += (float64)(r.DaysRented * 3)
-		case ChildrensMovie:
-			amt += 1.5
-			if r.DaysRented > 3 {
-				amt += (float64)(r.DaysRented-3) * 1.5
-			}
-		}
-
-		points++
-
-		if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
-			points++
-		}
-
-		result += "\t" + r.Movie.Title + "\t" + fmt.Sprint(amt) + "\n"
-		total += amt
+	for _, rental := range c.rentals {
+		amount := rental.amount()
+		fmt.Fprintf(&out, "\t%s\t%v\n", rental.Movie.Title, amount)
+		total += amount
+		points += rental.points()
 	}
 
-	result += "You owed " + fmt.Sprint(total) + "\n"
-	result += "You earned " + strconv.Itoa(points) + " frequent renter points\n"
+	fmt.Fprintf(&out, "You owed %v\n", total)
+	fmt.Fprintf(&out, "You earned %d frequent renter points\n", points)
+	return out.String()
+}
 
-	return result
+// pricing describes how a movie's rental fee is computed: a flat base fee that
+// covers includedDays, plus perExtraDay for every day rented beyond that.
+type pricing struct {
+	base         float64
+	includedDays int
+	perExtraDay  float64
+}
+
+func priceOf(code PriceCode) pricing {
+	switch code {
+	case NewRelease:
+		return pricing{perExtraDay: 3}
+	case ChildrensMovie:
+		return pricing{base: 1.5, includedDays: 3, perExtraDay: 1.5}
+	default: // RegularMovie
+		return pricing{base: 2, includedDays: 2, perExtraDay: 1.5}
+	}
+}
+
+func (r *Rental) amount() float64 {
+	price := priceOf(r.Movie.PriceCode)
+	extraDays := max(0.0, float64(r.DaysRented-price.includedDays))
+	return price.base + price.perExtraDay*extraDays
+}
+
+func (r *Rental) points() int {
+	if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
+		return 2
+	}
+	return 1
 }
