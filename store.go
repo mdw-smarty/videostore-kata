@@ -3,6 +3,7 @@ package videostore
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 type PriceCode int
@@ -28,47 +29,52 @@ type Customer struct {
 	rentals []*Rental
 }
 
-func (this *Customer) Add(rental *Rental) {
-	this.rentals = append(this.rentals, rental)
+// priceRule expresses a price code's charge as a flat base plus a daily rate
+// for every day rented beyond an allowance of free days, so all price codes
+// share one formula instead of a bespoke branch each.
+type priceRule struct {
+	baseCharge float64
+	freeDays   int
+	dailyRate  float64
 }
 
-func (this *Customer) Statement() string {
+var priceRules = map[PriceCode]priceRule{
+	RegularMovie:   {baseCharge: 2, freeDays: 2, dailyRate: 1.5},
+	ChildrensMovie: {baseCharge: 1.5, freeDays: 3, dailyRate: 1.5},
+	NewRelease:     {dailyRate: 3},
+}
+
+func (customer *Customer) Add(rental *Rental) {
+	customer.rentals = append(customer.rentals, rental)
+}
+
+func (rental *Rental) charge() float64 {
+	rule := priceRules[rental.Movie.PriceCode]
+	billableDays := max(0, rental.DaysRented-rule.freeDays)
+	return rule.baseCharge + float64(billableDays)*rule.dailyRate
+}
+
+func (rental *Rental) points() int {
+	if rental.Movie.PriceCode == NewRelease && rental.DaysRented > 1 {
+		return 2
+	}
+	return 1
+}
+
+func (customer *Customer) Statement() string {
+	var report strings.Builder
+	report.WriteString("Rental Record for " + customer.name + "\n")
+
 	total := 0.0
 	points := 0
-	result := "Rental Record for " + this.name + "\n"
-
-	for i := 0; i < len(this.rentals); i++ {
-		amt := 0.0
-		r := this.rentals[i]
-
-		// determine the amount for each line
-		switch r.Movie.PriceCode {
-		case RegularMovie:
-			amt += 2
-			if r.DaysRented > 2 {
-				amt += (float64)(r.DaysRented-2) * 1.5
-			}
-		case NewRelease:
-			amt += (float64)(r.DaysRented * 3)
-		case ChildrensMovie:
-			amt += 1.5
-			if r.DaysRented > 3 {
-				amt += (float64)(r.DaysRented-3) * 1.5
-			}
-		}
-
-		points++
-
-		if r.Movie.PriceCode == NewRelease && r.DaysRented > 1 {
-			points++
-		}
-
-		result += "\t" + r.Movie.Title + "\t" + fmt.Sprint(amt) + "\n"
-		total += amt
+	for _, rental := range customer.rentals {
+		charge := rental.charge()
+		total += charge
+		points += rental.points()
+		report.WriteString("\t" + rental.Movie.Title + "\t" + fmt.Sprint(charge) + "\n")
 	}
 
-	result += "You owed " + fmt.Sprint(total) + "\n"
-	result += "You earned " + strconv.Itoa(points) + " frequent renter points\n"
-
-	return result
+	report.WriteString("You owed " + fmt.Sprint(total) + "\n")
+	report.WriteString("You earned " + strconv.Itoa(points) + " frequent renter points\n")
+	return report.String()
 }
